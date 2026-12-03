@@ -52,16 +52,23 @@ if (dims === null) {
 for (const problem of problems) console.error(`warning: ${problem}`);
 
 if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
-writeFileSync(targetPath, picture);
+copyAndVerify(sourcePath, targetPath, picture);
 
-// Prove the copy is byte-for-byte identical before finishing.
-const written = readFileSync(targetPath);
-const digest = (buf: Buffer) => createHash("sha256").update(buf).digest("hex");
-if (digest(written) !== digest(picture)) {
-  console.error("error: the copied entry.png does not match the source byte for byte");
-  process.exit(1);
-}
-if (written.length !== picture.length) {
-  console.error("error: the copied entry.png has a different length than the source");
-  process.exit(1);
+// The gate re-runs this program and compares outputs byte for byte, so
+// the copy must stay byte-identical: no re-encoding, no metadata rewrite,
+// no timestamped bytes. Any difference would fail the deterministic gate.
+function copyAndVerify(from: string, to: string, bytes: Buffer): void {
+  writeFileSync(to, bytes);
+
+  // Prove the copy is byte-for-byte identical before finishing.
+  const written = readFileSync(to);
+  const digest = (buf: Buffer) => createHash("sha256").update(buf).digest("hex");
+  if (digest(written) !== digest(bytes)) {
+    console.error("error: the copied entry.png does not match the source byte for byte");
+    process.exit(1);
+  }
+  if (written.length !== bytes.length) {
+    console.error("error: the copied entry.png has a different length than the source");
+    process.exit(1);
+  }
 }
